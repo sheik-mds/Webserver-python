@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PyDeploy — Python Project Manager</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --navy:   #0d1117;
+      --card:   #161b22;
+      --card2:  #1c2128;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --green:  #3fb950;
+      --red:    #f85149;
+      --yellow: #e3b341;
+      --purple: #bc8cff;
+      --text:   #e6edf3;
+      --muted:  #8b949e;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      background: var(--navy);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      font-size: 13px;
+      margin: 0;
+    }
+
+    /* ─── Navbar ─────────────────────────────── */
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-brand {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .topbar-brand i { font-size: 18px; }
+    .pulse-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* ─── Layout ─────────────────────────────── */
+    .layout {
+      display: flex;
+      height: calc(100vh - 54px);
+    }
+    .panel-l {
+      width: 400px;
+      min-width: 360px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--card2);
+    }
+    .panel-r {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+    }
+
+    /* ─── Panel header ───────────────────────── */
+    .ph {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .ph-title {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+    }
+
+    /* ─── Upload zone ────────────────────────── */
+    .upload-zone {
+      margin: 10px;
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+      background: rgba(88,166,255,.03);
+      transition: all .2s;
+      flex-shrink: 0;
+    }
+    .upload-zone:hover, .upload-zone.over {
+      border-color: var(--accent);
+      background: rgba(88,166,255,.08);
+    }
+    .upload-zone p { margin: 6px 0 0; font-size: 11px; color: var(--muted); }
+
+    /* ─── Breadcrumb ─────────────────────────── */
+    .breadbar {
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 2px 4px;
+      flex-shrink: 0;
+      background: rgba(0,0,0,.2);
+      min-height: 34px;
+    }
+    .bc { color: var(--muted); cursor: pointer; font-size: 12px; }
+    .bc:hover { color: var(--accent); text-decoration: underline; }
+    .bc.active { color: var(--text); cursor: default; text-decoration: none; }
+    .bc-sep { color: var(--border); font-size: 11px; }
+
+    /* ─── File list ──────────────────────────── */
+    .file-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+    .fi {
+      display: flex;
+      align-items: center;
+      padding: 7px 14px;
+      border-bottom: 1px solid rgba(48,54,61,.5);
+      gap: 9px;
+      cursor: pointer;
+      transition: background .1s;
+    }
+    .fi:hover { background: rgba(255,255,255,.04); }
+    .fi i { width: 16px; text-align: center; font-size: 14px; flex-shrink: 0; }
+    .fi .fn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fi .fm { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+    .fi-dir i { color: #79c0ff; }
+    .fi-py  i { color: var(--yellow); }
+    .fi-req i { color: var(--green); }
+    .fi-sh  i { color: var(--purple); }
+    .fi-def i { color: var(--muted); }
+
+    /* ─── Deploy banner ──────────────────────── */
+    .deploy-bar {
+      margin: 10px;
+      padding: 10px 14px;
+      background: linear-gradient(135deg,rgba(63,185,80,.08),rgba(88,166,255,.08));
+      border: 1px solid rgba(63,185,80,.3);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .deploy-bar .ttl { font-weight: 600; font-size: 12px; color: var(--green); }
+    .deploy-bar .sub { font-size: 11px; color: var(--muted); }
+
+    .missing-bar {
+      margin: 10px;
+      padding: 10px 14px;
+      background: rgba(227,179,65,.06);
+      border: 1px solid rgba(227,179,65,.25);
+      border-radius: 8px;
+      font-size: 11px;
+      color: var(--yellow);
+      flex-shrink: 0;
+    }
+
+    /* ─── Stats bar ──────────────────────────── */
+    .stats-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      flex: 1;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+    }
+    .stat-card .num { font-size: 28px; font-weight: 700; line-height: 1; }
+    .stat-card .lbl { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    /* ─── Service card ───────────────────────── */
+    .svc-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      transition: border-color .2s;
+    }
+    .svc-card:hover { border-color: var(--accent); border-left-color: var(--accent); }
+    .svc-card.s-online  { border-left-color: var(--green); }
+    .svc-card.s-stopped { border-left-color: var(--red); }
+    .svc-card.s-errored { border-left-color: var(--yellow); }
+    .svc-name { font-weight: 600; font-size: 15px; }
+    .svc-badge {
+      font-size: 10px; padding: 2px 8px; border-radius: 20px;
+      font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+    }
+    .b-online  { background:rgba(63,185,80,.12); color:var(--green); border:1px solid rgba(63,185,80,.3); }
+    .b-stopped { background:rgba(248,81,73,.12); color:var(--red);   border:1px solid rgba(248,81,73,.3); }
+    .b-errored { background:rgba(227,179,65,.12); color:var(--yellow);border:1px solid rgba(227,179,65,.3);}
+    .b-unknown { background:rgba(139,148,158,.12);color:var(--muted); border:1px solid var(--border); }
+    .svc-meta {
+      display: flex; flex-wrap: wrap; gap: 14px;
+      margin: 8px 0; font-size: 11px; color: var(--muted);
+    }
+    .svc-meta span { color: var(--text); font-weight: 500; }
+
+    /* ─── Buttons ────────────────────────────── */
+    .btn-xs { padding: 3px 10px; font-size: 11px; border-radius: 6px; }
+    .btn-icon { padding: 4px 8px; font-size: 12px; }
+
+    /* ─── Log box ────────────────────────────── */
+    .logbox {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: "Consolas","SFMono-Regular",monospace;
+      font-size: 12px;
+      color: #c9d1d9;
+      padding: 10px 14px;
+      height: 380px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.5;
+    }
+    .logbox.err { color: #ffa198; }
+
+    /* ─── Deploy log ─────────────────────────── */
+    .dep-log {
+      background: #010409;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #c9d1d9;
+      padding: 10px 14px;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+
+    /* ─── Modal ──────────────────────────────── */
+    .modal-content {
+      background: var(--card) !important;
+      border: 1px solid var(--border) !important;
+    }
+    .modal-header, .modal-footer { border-color: var(--border) !important; }
+    .form-control, .form-select {
+      background: rgba(0,0,0,.35) !important;
+      border-color: var(--border) !important;
+      color: var(--text) !important;
+    }
+    .form-control:focus, .form-select:focus {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 2px rgba(88,166,255,.2) !important;
+    }
+    .form-control::placeholder { color: var(--muted) !important; }
+    .form-text { color: var(--muted) !important; font-size: 11px; }
+    code { color: var(--accent); font-size: 11px; }
+
+    /* ─── Misc ───────────────────────────────── */
+    .empty-state {
+      text-align: center; padding: 50px 20px; color: var(--muted);
+    }
+    .empty-state i { font-size: 2.5rem; display: block; margin-bottom: 10px; }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+    .loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.65);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 9999;
+    }
+    .loading-overlay.hidden { display: none; }
+
+    #toast {
+      position: fixed; bottom: 20px; right: 20px;
+      padding: 10px 18px; border-radius: 8px;
+      font-size: 13px; color: #fff; z-index: 9998;
+      max-width: 320px; opacity: 0;
+      transition: opacity .3s;
+      pointer-events: none;
+    }
+    #toast.show { opacity: 1; }
+
+    /* Log nav tabs */
+    .log-tabs { display: flex; gap: 4px; padding: 10px 14px 0; }
+    .log-tab {
+      padding: 5px 14px; font-size: 12px; border-radius: 6px 6px 0 0;
+      cursor: pointer; border: 1px solid var(--border); border-bottom: none;
+      background: transparent; color: var(--muted);
+      transition: all .15s;
+    }
+    .log-tab.active { background: #010409; color: var(--text); border-color: var(--border); }
+    .log-tab:hover:not(.active) { color: var(--text); }
+  </style>
+</head>
+<body>
+
+<!-- ─── Topbar ─────────────────────────────────────────────────── -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <i class="bi bi-rocket-takeoff-fill"></i>
+    PyDeploy
+    <span style="font-size:11px;font-weight:400;color:var(--muted);margin-left:4px">Python Project Manager</span>
+  </div>
+  <div class="d-flex align-items-center gap-3">
+    <span class="d-flex align-items-center gap-2" style="color:var(--muted);font-size:12px">
+      <span class="pulse-dot"></span> Server Online
+    </span>
+    <button class="btn btn-sm btn-outline-secondary" onclick="refreshAll()">
+      <i class="bi bi-arrow-clockwise"></i> Refresh
+    </button>
+  </div>
+</div>
+
+<!-- ─── Layout ────────────────────────────────────────────────── -->
+<div class="layout">
+
+  <!-- Left: File Manager -->
+  <div class="panel-l">
+    <!-- Header -->
+    <div class="ph">
+      <span class="ph-title"><i class="bi bi-folder2-open me-1"></i>File Manager</span>
+      <div class="d-flex gap-1">
+        <button class="btn btn-sm btn-outline-secondary btn-icon py-0 px-2"
+                id="backBtn" onclick="goBack()" title="Go back" disabled>
+          <i class="bi bi-arrow-left"></i>
+        </button>
+        <button class="btn btn-sm btn-primary btn-icon py-0 px-2"
+                onclick="triggerUpload('file')" title="Upload files">
+          <i class="bi bi-file-earmark-arrow-up"></i> Files
+        </button>
+        <button class="btn btn-sm btn-primary btn-icon py-0 px-2"
+                onclick="triggerUpload('folder')" title="Upload folder">
+          <i class="bi bi-folder-symlink"></i> Folder
+        </button>
+      </div>
+    </div>
+
+    <!-- Upload zone -->
+    <div class="upload-zone" id="dropZone"
+         ondragover="event.preventDefault();this.classList.add('over')"
+         ondragleave="this.classList.remove('over')"
+         ondrop="handleDrop(event)">
+      <i class="bi bi-cloud-arrow-up" style="font-size:1.6rem;color:var(--muted)"></i>
+      <p>Drag &amp; drop files or folders here</p>
+    </div>
+
+    <!-- Breadcrumb -->
+    <div class="breadbar" id="breadbar"></div>
+
+    <!-- File list -->
+    <div class="file-list" id="fileList">
+      <div class="empty-state"><i class="bi bi-hourglass-split"></i>Loading...</div>
+    </div>
+
+    <!-- Deploy / hint banner -->
+    <div id="deployBar" style="display:none" class="deploy-bar">
+      <div>
+        <div class="ttl"><i class="bi bi-check-circle-fill me-1"></i>Ready to Deploy</div>
+        <div class="sub">app.py &amp; requirements.txt found</div>
+      </div>
+      <button class="btn btn-success btn-sm" onclick="openDeployModal()">
+        <i class="bi bi-rocket-takeoff me-1"></i>Deploy
+      </button>
+    </div>
+    <div id="missingBar" style="display:none" class="missing-bar">
+      <i class="bi bi-exclamation-triangle me-1"></i>
+      <strong>Required structure:</strong> folder must contain
+      <code>app.py</code> and <code>requirements.txt</code>
+    </div>
+  </div>
+
+  <!-- Right: Services -->
+  <div class="panel-r">
+    <div class="d-flex align-items-start justify-content-between mb-4">
+      <div>
+        <h5 style="font-weight:700;margin:0">Deployments</h5>
+        <div style="color:var(--muted);font-size:12px">Manage running Python services</div>
+      </div>
+      <button class="btn btn-sm btn-outline-secondary" onclick="loadServices()">
+        <i class="bi bi-arrow-clockwise"></i> Refresh
+      </button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="num" id="sSvcs">0</div>
+        <div class="lbl">Total Services</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" style="color:var(--green)" id="sRun">0</div>
+        <div class="lbl">Running</div>
+      </div>
+      <div class="stat-card">
+        <div class="num" style="color:var(--red)" id="sStop">0</div>
+        <div class="lbl">Stopped</div>
+      </div>
+    </div>
+
+    <!-- Service cards -->
+    <div id="serviceList">
+      <div class="empty-state">
+        <i class="bi bi-cpu"></i>
+        <div>No services deployed yet</div>
+        <div style="font-size:12px;margin-top:6px">Upload a project folder and click <strong>Deploy</strong></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden inputs -->
+<input type="file" id="fileInput" multiple style="display:none"
+       onchange="handleFileInput(this,'files')">
+<input type="file" id="folderInput" webkitdirectory multiple style="display:none"
+       onchange="handleFileInput(this,'folder')">
+
+<!-- Loading overlay -->
+<div class="loading-overlay hidden" id="loadingOv">
+  <div class="text-center">
+    <div class="spinner-border text-primary mb-3" style="width:3rem;height:3rem"></div>
+    <div id="loadingMsg" style="color:#fff;font-size:14px">Processing...</div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     MODAL: Deploy
+════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="deployModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="bi bi-rocket-takeoff me-2 text-primary"></i>Deploy Service
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Alert area -->
+        <div id="depAlert" class="alert d-none"></div>
+
+        <!-- Form -->
+        <div id="depForm">
+          <div class="mb-3">
+            <label class="form-label" style="font-size:11px;color:var(--muted)">SOURCE FOLDER</label>
+            <div id="depSrc"
+                 style="padding:7px 12px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px;font-size:12px;color:var(--muted)"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Service Name <span class="text-danger">*</span></label>
+            <input id="depName" type="text" class="form-control" placeholder="e.g. my-flask-app">
+            <div class="form-text">Letters, digits, <code>-</code> and <code>_</code> only</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Port <span class="text-danger">*</span></label>
+            <input id="depPort" type="number" class="form-control" placeholder="e.g. 5001" min="1024" max="65535">
+            <div class="form-text">
+              Your app must read: <code>port = int(os.environ.get("PORT", 5000))</code>
+            </div>
+          </div>
+          <div style="background:rgba(227,179,65,.08);border:1px solid rgba(227,179,65,.3);border-radius:6px;padding:10px;font-size:12px;color:var(--yellow)">
+            <i class="bi bi-info-circle me-1"></i>
+            Required files: <strong>app.py</strong> &amp; <strong>requirements.txt</strong> must be in the root of the selected folder.
+          </div>
+        </div>
+
+        <!-- Progress log -->
+        <div id="depLog" style="display:none">
+          <div class="dep-log" id="depLogContent"></div>
+        </div>
+      </div>
+      <div class="modal-footer" id="depFoot">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-success" onclick="submitDeploy()">
+          <i class="bi bi-rocket-takeoff me-1"></i>Deploy
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     MODAL: Logs
+════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="logsModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="bi bi-terminal me-2 text-primary"></i>
+          Logs — <span id="logSvcName" style="color:var(--accent)"></span>
+        </h5>
+        <div class="d-flex align-items-center gap-2 me-3">
+          <select id="logLines" class="form-select form-select-sm"
+                  style="width:110px" onchange="refreshLogs()">
+            <option value="100">100 lines</option>
+            <option value="200" selected>200 lines</option>
+            <option value="500">500 lines</option>
+            <option value="1000">1000 lines</option>
+          </select>
+          <button class="btn btn-sm btn-outline-secondary" onclick="refreshLogs()">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="log-tabs">
+          <button class="log-tab active" id="tab-out" onclick="switchLogTab('out')">
+            <i class="bi bi-check2-circle me-1"></i>stdout
+          </button>
+          <button class="log-tab" id="tab-err" onclick="switchLogTab('err')">
+            <i class="bi bi-exclamation-triangle me-1"></i>stderr
+          </button>
+        </div>
+        <div style="padding:0 14px 14px">
+          <div class="logbox" id="logOut"></div>
+          <div class="logbox err" id="logErr" style="display:none"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="font-size:11px;color:var(--muted)">
+        <span id="logTime">—</span>
+        <span style="margin:0 auto"></span>
+        <button class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     MODAL: Delete confirmation
+════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="delModal" tabindex="-1">
+  <div class="modal-dialog modal-sm modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title text-danger">
+          <i class="bi bi-trash me-2"></i>Delete Service
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>Delete <strong id="delName" style="color:var(--red)"></strong>?</p>
+        <p style="font-size:12px;color:var(--muted);margin:0">
+          This stops the service and removes it from pm2.
+          Source files are <em>not</em> deleted.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-sm btn-danger" onclick="confirmDelete()">
+          <i class="bi bi-trash me-1"></i>Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+"use strict";
+
+// ── State ──────────────────────────────────────────────────────────
+let currentPath = "";
+let pathHistory = [];
+let currentDeployable = false;
+let logSvcCurrent = "";
+let logInterval   = null;
+let delPending    = "";
+
+// Modal instances
+const mDeploy = new bootstrap.Modal("#deployModal");
+const mLogs   = new bootstrap.Modal("#logsModal");
+const mDel    = new bootstrap.Modal("#delModal");
+
+// ── Utilities ──────────────────────────────────────────────────────
+function esc(s){ return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function fmtSize(b){if(b==null)return"";if(b<1024)return b+"B";if(b<1048576)return(b/1024).toFixed(1)+"KB";return(b/1048576).toFixed(1)+"MB";}
+function fmtUptime(startMs){
+  if(!startMs) return "—";
+  const s=Math.floor((Date.now()-startMs)/1000);
+  if(s<0) return "just now";
+  if(s<60) return s+"s";
+  if(s<3600) return Math.floor(s/60)+"m "+Math.floor(s%60)+"s";
+  return Math.floor(s/3600)+"h "+Math.floor((s%3600)/60)+"m";
+}
+function fileIcon(name){
+  const ext=(name.split(".").pop()||"").toLowerCase();
+  const m={py:"bi-filetype-py fi-py",txt:"bi-file-text fi-def",md:"bi-file-text fi-def",
+           json:"bi-braces fi-def",html:"bi-filetype-html fi-def",css:"bi-filetype-css fi-def",
+           js:"bi-filetype-js fi-def",env:"bi-file-lock fi-def",sh:"bi-terminal fi-sh"};
+  return m[ext]||"bi-file-earmark fi-def";
+}
+
+let toastT;
+function toast(msg, type="success"){
+  const el=document.getElementById("toast");
+  const clr={success:"rgba(63,185,80,.9)",danger:"rgba(248,81,73,.9)",
+              warning:"rgba(227,179,65,.9)",info:"rgba(88,166,255,.9)"};
+  el.style.background=clr[type]||clr.info;
+  el.textContent=msg;
+  el.classList.add("show");
+  clearTimeout(toastT);
+  toastT=setTimeout(()=>el.classList.remove("show"),3500);
+}
+function showLoad(msg="Processing..."){
+  document.getElementById("loadingMsg").textContent=msg;
+  document.getElementById("loadingOv").classList.remove("hidden");
+}
+function hideLoad(){ document.getElementById("loadingOv").classList.add("hidden"); }
+
+// ── File Manager ───────────────────────────────────────────────────
+async function loadFiles(path=""){
+  const r=await fetch(`/api/files?path=${encodeURIComponent(path)}`);
+  if(!r.ok){ toast("Could not load files","danger"); return; }
+  const d=await r.json();
+  currentPath=path;
+  currentDeployable=d.deployable;
+
+  // Breadcrumbs
+  const bb=document.getElementById("breadbar");
+  bb.innerHTML=d.breadcrumbs.map((c,i)=>`
+    <span class="bc ${i===d.breadcrumbs.length-1?"active":""}"
+          onclick="navigateTo('${esc(c.path)}')">${esc(c.name)}</span>
+    ${i<d.breadcrumbs.length-1?'<span class="bc-sep">/</span>':''}
+  `).join("");
+
+  // Back button
+  document.getElementById("backBtn").disabled = pathHistory.length===0;
+
+  // Files
+  const fl=document.getElementById("fileList");
+  if(!d.items.length){
+    fl.innerHTML=`<div class="empty-state"><i class="bi bi-folder2-open"></i><div>Folder is empty</div></div>`;
+  } else {
+    fl.innerHTML=d.items.map(item=>{
+      const icon=item.is_dir?"bi-folder-fill fi-dir":fileIcon(item.name);
+      const meta=[(item.size!=null?fmtSize(item.size):""), item.modified].filter(Boolean).join(" · ");
+      const click=item.is_dir?`navigateTo('${esc(item.path)}')`:"";
+      const chev=item.is_dir?`<i class="bi bi-chevron-right" style="color:var(--muted);font-size:10px"></i>`:"";
+      return `<div class="fi" onclick="${click}">
+        <i class="bi ${icon}"></i>
+        <span class="fn">${esc(item.name)}</span>
+        <span class="fm">${esc(meta)}</span>${chev}
+      </div>`;
+    }).join("");
+  }
+
+  // Deploy / hint banner
+  const isRoot = !path || path==="/";
+  document.getElementById("deployBar").style.display  = (!isRoot && d.deployable) ? "flex" : "none";
+  const showHint = !isRoot && !d.deployable && (d.has_app || d.has_req);
+  document.getElementById("missingBar").style.display = showHint ? "block" : "none";
+  if(showHint){
+    const miss=[];
+    if(!d.has_app) miss.push("app.py");
+    if(!d.has_req) miss.push("requirements.txt");
+    document.getElementById("missingBar").innerHTML=
+      `<i class="bi bi-exclamation-triangle me-1"></i>Missing: <code>${miss.join(", ")}</code>  —  folder must have <code>app.py</code> &amp; <code>requirements.txt</code> to deploy.`;
+  }
+}
+
+function navigateTo(path){
+  pathHistory.push(currentPath);
+  loadFiles(path);
+}
+function goBack(){
+  if(pathHistory.length){ loadFiles(pathHistory.pop()); }
+  document.getElementById("backBtn").disabled = pathHistory.length===0;
+}
+
+// ── Upload ─────────────────────────────────────────────────────────
+function triggerUpload(type){
+  document.getElementById(type==="folder"?"folderInput":"fileInput").click();
+}
+
+async function handleFileInput(el, type){
+  if(!el.files.length) return;
+  showLoad(`Uploading ${el.files.length} file(s)…`);
+  const fd=new FormData();
+  fd.append("path", currentPath);
+  let topFolder=null;
+  for(const f of el.files){
+    const rel=f.webkitRelativePath||f.name;
+    fd.append("files", f, rel);
+    if(!topFolder && f.webkitRelativePath)
+      topFolder=f.webkitRelativePath.split("/")[0];
+  }
+  try {
+    const r=await fetch("/api/upload",{method:"POST",body:fd});
+    const d=await r.json();
+    hideLoad();
+    toast(`Uploaded ${d.count} file(s)`, "success");
+    if(topFolder){
+      const np=currentPath?`${currentPath}/${topFolder}`:topFolder;
+      pathHistory.push(currentPath);
+      await loadFiles(np);
+    } else {
+      await loadFiles(currentPath);
+    }
+  } catch(e){ hideLoad(); toast("Upload failed: "+e.message,"danger"); }
+  el.value="";
+}
+
+async function handleDrop(e){
+  e.preventDefault();
+  document.getElementById("dropZone").classList.remove("over");
+  const items=[...e.dataTransfer.items];
+  const files=[];
+  async function readEntry(entry, prefix=""){
+    if(entry.isFile){
+      await new Promise(res=>entry.file(f=>{
+        Object.defineProperty(f,"webkitRelativePath",{value:(prefix?prefix+"/":"")+f.name});
+        files.push(f); res();
+      }));
+    } else if(entry.isDirectory){
+      const reader=entry.createReader();
+      await new Promise(res=>reader.readEntries(async entries=>{
+        for(const sub of entries) await readEntry(sub,prefix?prefix+"/"+entry.name:entry.name);
+        res();
+      }));
+    }
+  }
+  for(const it of items){
+    const entry=it.webkitGetAsEntry&&it.webkitGetAsEntry();
+    if(entry) await readEntry(entry);
+  }
+  if(!files.length) return;
+  showLoad(`Uploading ${files.length} file(s)…`);
+  const fd=new FormData();
+  fd.append("path",currentPath);
+  let topFolder=null;
+  for(const f of files){
+    fd.append("files",f,f.webkitRelativePath||f.name);
+    if(!topFolder && f.webkitRelativePath)
+      topFolder=f.webkitRelativePath.split("/")[0];
+  }
+  try {
+    const r=await fetch("/api/upload",{method:"POST",body:fd});
+    const d=await r.json();
+    hideLoad();
+    toast(`Uploaded ${d.count} file(s)`,"success");
+    if(topFolder){
+      const np=currentPath?`${currentPath}/${topFolder}`:topFolder;
+      pathHistory.push(currentPath);
+      await loadFiles(np);
+    } else { await loadFiles(currentPath); }
+  } catch(e){ hideLoad(); toast("Upload failed: "+e.message,"danger"); }
+}
+
+// ── Deploy ─────────────────────────────────────────────────────────
+function openDeployModal(){
+  document.getElementById("depSrc").textContent = currentPath||"/ (root)";
+  document.getElementById("depName").value="";
+  document.getElementById("depPort").value="";
+  document.getElementById("depAlert").classList.add("d-none");
+  document.getElementById("depForm").style.display="block";
+  document.getElementById("depLog").style.display="none";
+  document.getElementById("depFoot").innerHTML=`
+    <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+    <button class="btn btn-success" onclick="submitDeploy()">
+      <i class="bi bi-rocket-takeoff me-1"></i>Deploy
+    </button>`;
+  mDeploy.show();
+}
+
+async function submitDeploy(){
+  const name=document.getElementById("depName").value.trim();
+  const port=document.getElementById("depPort").value.trim();
+  if(!name||!port){
+    const a=document.getElementById("depAlert");
+    a.className="alert alert-warning"; a.textContent="Service name and port are required."; a.classList.remove("d-none");
+    return;
+  }
+  document.getElementById("depAlert").classList.add("d-none");
+  document.getElementById("depForm").style.display="none";
+  document.getElementById("depLog").style.display="block";
+  document.getElementById("depLogContent").textContent="Initialising deployment…\n";
+  document.getElementById("depFoot").innerHTML=`
+    <div class="d-flex align-items-center gap-2">
+      <div class="spinner-border spinner-border-sm text-primary"></div>
+      <span style="font-size:12px;color:var(--muted)">Deploying, please wait…</span>
+    </div>`;
+  try {
+    const r=await fetch("/api/deploy",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({source_path:currentPath,service_name:name,port:parseInt(port)})
+    });
+    const d=await r.json();
+    const logEl=document.getElementById("depLogContent");
+    logEl.textContent=(d.logs||[]).join("\n");
+    if(r.ok && d.success){
+      logEl.textContent+="\n\n🎉 Deployment successful!";
+      document.getElementById("depFoot").innerHTML=`
+        <button class="btn btn-success" data-bs-dismiss="modal" onclick="loadServices()">
+          <i class="bi bi-check2-circle me-1"></i>Done — View Services
+        </button>`;
+      loadServices();
+    } else {
+      logEl.textContent+=`\n\n❌ ${d.error||"Unknown error"}`;
+      document.getElementById("depFoot").innerHTML=`
+        <button class="btn btn-outline-secondary btn-sm" onclick="reopenDepForm()">← Back</button>
+        <button class="btn btn-outline-danger btn-sm" data-bs-dismiss="modal">Close</button>`;
+    }
+  } catch(e){
+    document.getElementById("depLogContent").textContent+="\n\nNetwork error: "+e.message;
+    document.getElementById("depFoot").innerHTML=`<button class="btn btn-outline-danger btn-sm" data-bs-dismiss="modal">Close</button>`;
+  }
+}
+
+function reopenDepForm(){
+  document.getElementById("depForm").style.display="block";
+  document.getElementById("depLog").style.display="none";
+  document.getElementById("depFoot").innerHTML=`
+    <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+    <button class="btn btn-success" onclick="submitDeploy()">
+      <i class="bi bi-rocket-takeoff me-1"></i>Deploy
+    </button>`;
+}
+
+// ── Services ───────────────────────────────────────────────────────
+async function loadServices(){
+  const r=await fetch("/api/services");
+  const data=await r.json();
+  const running=data.filter(s=>s.status==="online").length;
+  document.getElementById("sSvcs").textContent=data.length;
+  document.getElementById("sRun").textContent=running;
+  document.getElementById("sStop").textContent=data.length-running;
+
+  const el=document.getElementById("serviceList");
+  if(!data.length){
+    el.innerHTML=`<div class="empty-state"><i class="bi bi-cpu"></i>
+      <div>No services deployed yet</div>
+      <div style="font-size:12px;margin-top:6px">Upload a project folder and click <strong>Deploy</strong></div>
+    </div>`;
+    return;
+  }
+  el.innerHTML=data.map(svcCard).join("");
+}
+
+function badgeClass(s){
+  return s==="online"?"b-online":s==="errored"?"b-errored":s==="stopped"?"b-stopped":"b-unknown";
+}
+function cardClass(s){
+  return s==="online"?"s-online":s==="errored"?"s-errored":s==="stopped"?"s-stopped":"";
+}
+
+function svcCard(s){
+  const bc=badgeClass(s.status), cc=cardClass(s.status);
+  const mem=fmtSize(s.memory)||"—";
+  const up=fmtUptime(s.uptime);
+  const created=s.created_at?new Date(s.created_at).toLocaleDateString():"—";
+  const startStop=s.status==="online"
+    ?`<button class="btn btn-outline-warning btn-xs" onclick="svcAction('${esc(s.name)}','stop')"><i class="bi bi-stop-fill me-1"></i>Stop</button>`
+    :`<button class="btn btn-outline-success btn-xs" onclick="svcAction('${esc(s.name)}','start')"><i class="bi bi-play-fill me-1"></i>Start</button>`;
+  return `
+  <div class="svc-card ${cc}">
+    <div class="d-flex align-items-start justify-content-between">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="svc-name">${esc(s.name)}</span>
+          <span class="svc-badge ${bc}">${esc(s.status)}</span>
+        </div>
+        <div class="svc-meta">
+          <span><i class="bi bi-broadcast me-1"></i>Port <span>:${s.port}</span></span>
+          <span><i class="bi bi-clock me-1"></i>Up <span>${up}</span></span>
+          <span><i class="bi bi-cpu me-1"></i>CPU <span>${s.cpu||0}%</span></span>
+          <span><i class="bi bi-memory me-1"></i>Mem <span>${mem}</span></span>
+          <span><i class="bi bi-arrow-repeat me-1"></i>Restarts <span>${s.restarts||0}</span></span>
+        </div>
+        <div style="font-size:11px;color:var(--muted)">
+          <i class="bi bi-folder2 me-1"></i>${esc(s.source_path||"")}
+          &nbsp;·&nbsp; Deployed ${created}
+        </div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-3 flex-wrap">
+      ${startStop}
+      <button class="btn btn-outline-secondary btn-xs" onclick="svcAction('${esc(s.name)}','restart')">
+        <i class="bi bi-arrow-clockwise me-1"></i>Restart
+      </button>
+      <button class="btn btn-outline-info btn-xs" onclick="openLogs('${esc(s.name)}')">
+        <i class="bi bi-terminal me-1"></i>Logs
+      </button>
+      <button class="btn btn-outline-danger btn-xs ms-auto" onclick="askDelete('${esc(s.name)}')">
+        <i class="bi bi-trash me-1"></i>Delete
+      </button>
+    </div>
+  </div>`;
+}
+
+async function svcAction(name, action){
+  showLoad(`${action.charAt(0).toUpperCase()+action.slice(1)}ing "${name}"…`);
+  try {
+    const r=await fetch(`/api/service/${action}`,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name})
+    });
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.error||"Failed");
+    toast(`Service "${name}" ${action}ed`,"success");
+    loadServices();
+  } catch(e){ toast("Error: "+e.message,"danger"); }
+  hideLoad();
+}
+
+// ── Logs ───────────────────────────────────────────────────────────
+function openLogs(name){
+  logSvcCurrent=name;
+  document.getElementById("logSvcName").textContent=name;
+  document.getElementById("logOut").textContent="Loading…";
+  document.getElementById("logErr").textContent="Loading…";
+  mLogs.show();
+  refreshLogs();
+  if(logInterval) clearInterval(logInterval);
+  logInterval=setInterval(refreshLogs,5000);
+}
+
+document.getElementById("logsModal").addEventListener("hidden.bs.modal",()=>{
+  clearInterval(logInterval); logInterval=null;
+});
+
+async function refreshLogs(){
+  const lines=document.getElementById("logLines").value;
+  try {
+    const r=await fetch(`/api/service/logs?name=${encodeURIComponent(logSvcCurrent)}&lines=${lines}`);
+    const d=await r.json();
+    const outEl=document.getElementById("logOut");
+    const errEl=document.getElementById("logErr");
+    outEl.textContent=d.stdout||(d.error||"(empty)");
+    errEl.textContent=d.stderr||"(empty)";
+    outEl.scrollTop=outEl.scrollHeight;
+    errEl.scrollTop=errEl.scrollHeight;
+    document.getElementById("logTime").textContent="Updated: "+new Date().toLocaleTimeString();
+  } catch(e){
+    document.getElementById("logOut").textContent="Error: "+e.message;
+  }
+}
+
+function switchLogTab(tab){
+  document.getElementById("logOut").style.display=tab==="out"?"block":"none";
+  document.getElementById("logErr").style.display=tab==="err"?"block":"none";
+  document.getElementById("tab-out").classList.toggle("active",tab==="out");
+  document.getElementById("tab-err").classList.toggle("active",tab==="err");
+}
+
+// ── Delete ─────────────────────────────────────────────────────────
+function askDelete(name){
+  delPending=name;
+  document.getElementById("delName").textContent=name;
+  mDel.show();
+}
+
+async function confirmDelete(){
+  mDel.hide();
+  showLoad(`Deleting "${delPending}"…`);
+  try {
+    const r=await fetch("/api/service/delete",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({name:delPending})
+    });
+    if(r.ok){ toast(`"${delPending}" deleted`,"success"); loadServices(); }
+    else { const d=await r.json(); toast("Error: "+(d.error||"Failed"),"danger"); }
+  } catch(e){ toast("Delete failed: "+e.message,"danger"); }
+  hideLoad();
+}
+
+// ── Init ───────────────────────────────────────────────────────────
+function refreshAll(){ loadFiles(currentPath); loadServices(); }
+loadFiles("");
+loadServices();
+setInterval(loadServices, 15000);   // auto-refresh services every 15 s
+</script>
+</body>
+</html>
